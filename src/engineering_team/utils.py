@@ -509,24 +509,62 @@ def guardrail_requirements_output(task_output) -> tuple[bool, str]:
 # Artifact Persistence & End-to-End Project Validation
 # ---------------------------------------------------------------------------
 
-def resolve_task_target(description: str, task_index: int, output_dir: str, module_name: str) -> tuple[str, str]:
+def resolve_task_target(
+    description: str,
+    task_index: int,
+    output_dir: str,
+    module_name: str,
+    task_name: str = "",
+) -> tuple[str, str]:
     """
-    Maps task description or execution index to (task_type, target_file_path).
+    Deterministically maps a CrewAI task to `(task_type, target_file_path)`.
+    Prioritizes explicit `task_name`, then opening-sentence intent, then sequential `task_index`,
+    avoiding substring collisions (e.g. 'as designed' or '{module_name}_design.md' in other tasks).
     """
-    desc_lower = description.lower() if description else ""
+    target_map = {
+        "design_task": os.path.join(output_dir, f"{module_name}_design.md"),
+        "code_task": os.path.join(output_dir, module_name),
+        "frontend_task": os.path.join(output_dir, "app.py"),
+        "test_task": os.path.join(output_dir, f"test_{module_name}"),
+        "documentation_task": os.path.join(output_dir, "README.md"),
+        "requirements_task": os.path.join(output_dir, "requirements.txt"),
+    }
 
-    if "blueprint" in desc_lower or "design" in desc_lower or task_index == 1:
-        return "design_task", os.path.join(output_dir, f"{module_name}_design.md")
-    elif "requirements.txt" in desc_lower or task_index == 6:
-        return "requirements_task", os.path.join(output_dir, "requirements.txt")
-    elif "readme.md" in desc_lower or "documentation" in desc_lower or task_index == 5:
-        return "documentation_task", os.path.join(output_dir, "README.md")
-    elif "unit test" in desc_lower or "test_task" in desc_lower or task_index == 4:
-        return "test_task", os.path.join(output_dir, f"test_{module_name}")
-    elif "gradio ui" in desc_lower or task_index == 3:
-        return "frontend_task", os.path.join(output_dir, "app.py")
-    elif "implement the logic" in desc_lower or ("logic" in desc_lower and "gradio" not in desc_lower) or task_index == 2:
-        return "code_task", os.path.join(output_dir, module_name)
+    clean_name = (task_name or "").strip()
+    if clean_name in target_map:
+        return clean_name, target_map[clean_name]
+
+    # Inspect only the opening clause (before sentence-ending '. ' or bullet ' - ')
+    # Note: YAML `>` folded scalars join lines with spaces, and filenames contain dots (`app.py`).
+    opening_clause = ""
+    if description:
+        first_non_empty = next((l.strip() for l in description.splitlines() if l.strip()), "")
+        opening_clause = re.split(r"(?:\.\s+|\s+-\s+)", first_non_empty.lower(), maxsplit=1)[0]
+
+    if "blueprint" in opening_clause or opening_clause.startswith("analyze the requirements"):
+        return "design_task", target_map["design_task"]
+    if opening_clause.startswith("implement the"):
+        return "code_task", target_map["code_task"]
+    if "gradio" in opening_clause and "app.py" in opening_clause:
+        return "frontend_task", target_map["frontend_task"]
+    if "unittest" in opening_clause or "unit test" in opening_clause:
+        return "test_task", target_map["test_task"]
+    if "readme.md" in opening_clause:
+        return "documentation_task", target_map["documentation_task"]
+    if "requirements.txt" in opening_clause:
+        return "requirements_task", target_map["requirements_task"]
+
+    index_map = {
+        1: "design_task",
+        2: "code_task",
+        3: "frontend_task",
+        4: "test_task",
+        5: "documentation_task",
+        6: "requirements_task",
+    }
+    if task_index in index_map:
+        t_type = index_map[task_index]
+        return t_type, target_map[t_type]
 
     return "unknown_task", ""
 
@@ -726,15 +764,23 @@ def validate_generated_project(
     else:
         errors.append("Missing requirements.txt")
 
-    # 3. Validate Markdown files have no outer fences
-    for md_name in (f"{module_name}_design.md", "README.md"):
+    # 3. Validate Markdown files exist and have no outer fences
+    stem = module_name[:-3] if module_name.endswith(".py") else module_name
+    design_candidates = [f"{module_name}_design.md", f"{stem}_design.md"]
+    design_name = next(
+        (c for c in design_candidates if os.path.exists(os.path.join(output_dir, c))),
+        design_candidates[0],
+    )
+    for md_name in (design_name, "README.md"):
         md_path = os.path.join(output_dir, md_name)
-        if os.path.exists(md_path):
-            md_text = safe_read_file(md_path).strip()
-            if re.match(r"^`{3,}\s*(?:markdown|md)\b", md_text, re.IGNORECASE):
-                errors.append(f"Unstripped outer markdown fence in {md_name}")
-            else:
-                checks.append(f"Markdown formatting verified: {md_name}")
+        if not os.path.exists(md_path):
+            errors.append(f"Missing generated Markdown file: {md_name}")
+            continue
+        md_text = safe_read_file(md_path).strip()
+        if re.match(r"^`{3,}\s*(?:markdown|md)\b", md_text, re.IGNORECASE):
+            errors.append(f"Unstripped outer markdown fence in {md_name}")
+        else:
+            checks.append(f"Markdown formatting verified: {md_name}")
 
     # 4. Optional unit test execution smoke test (opt-in via RUN_GENERATED_TESTS)
     if run_unit_tests and not errors:

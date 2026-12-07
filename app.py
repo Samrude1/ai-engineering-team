@@ -677,8 +677,15 @@ def solve_requirements_streaming(requirements, module_name, class_name, lead_mod
         result_container["task_index"] += 1
         idx = result_container["task_index"]
         
-        description = (task_output.description if hasattr(task_output, 'description') else "").strip()
-        task_type, target_file = resolve_task_target(description, idx, output_dir, module_name)
+        task_name = (getattr(task_output, "name", "") or "").strip()
+        description = (getattr(task_output, "description", "") or "").strip()
+        task_type, target_file = resolve_task_target(
+            description,
+            idx,
+            output_dir,
+            module_name,
+            task_name=task_name,
+        )
 
         if target_file:
             try:
@@ -774,6 +781,14 @@ def solve_requirements_streaming(requirements, module_name, class_name, lead_mod
             gr.update(visible=False)
         )
         time.sleep(0.5)
+
+    # Drain any remaining log messages queued right as the worker thread completed
+    try:
+        while True:
+            new_log = log_queue.get_nowait()
+            current_logs += new_log + "\n"
+    except queue.Empty:
+        pass
 
     total_sec = int(time.time() - start_time)
     if result_container["success"]:
@@ -968,7 +983,6 @@ if __name__ == "__main__":
         server_port=port,
         auth=auth_config,
         show_error=True,
-        show_api=False,
         share=False,
         ssr_mode=False
     )

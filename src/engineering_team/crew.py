@@ -112,6 +112,7 @@ class EngineeringTeam():
     @task
     def design_task(self) -> Task:
         return Task(
+            name="design_task",
             config=self.tasks_config['design_task'],
             guardrail=guardrail_design_output,
             guardrail_max_retries=2,
@@ -120,6 +121,7 @@ class EngineeringTeam():
     @task
     def code_task(self) -> Task:
         return Task(
+            name="code_task",
             config=self.tasks_config['code_task'],
             guardrail=guardrail_backend_code,
             guardrail_max_retries=2,
@@ -128,6 +130,7 @@ class EngineeringTeam():
     @task
     def frontend_task(self) -> Task:
         return Task(
+            name="frontend_task",
             config=self.tasks_config['frontend_task'],
             guardrail=guardrail_frontend_code,
             guardrail_max_retries=2,
@@ -136,6 +139,7 @@ class EngineeringTeam():
     @task
     def test_task(self) -> Task:
         return Task(
+            name="test_task",
             config=self.tasks_config['test_task'],
             guardrail=guardrail_test_code,
             guardrail_max_retries=2,
@@ -144,6 +148,7 @@ class EngineeringTeam():
     @task
     def documentation_task(self) -> Task:
         return Task(
+            name="documentation_task",
             config=self.tasks_config['documentation_task'],
             guardrail=guardrail_readme_output,
             guardrail_max_retries=2,
@@ -152,6 +157,7 @@ class EngineeringTeam():
     @task
     def requirements_task(self) -> Task:
         return Task(
+            name="requirements_task",
             config=self.tasks_config['requirements_task'],
             guardrail=guardrail_requirements_output,
             guardrail_max_retries=2,

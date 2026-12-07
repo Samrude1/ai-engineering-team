@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+import yaml
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SRC_DIR = os.path.join(ROOT_DIR, "src")
@@ -19,6 +20,7 @@ from engineering_team.utils import (
     guardrail_requirements_output,
     guardrail_test_code,
     is_valid_requirement_line,
+    resolve_task_target,
     save_task_artifact,
     unwrap_markdown_document,
     validate_generated_project,
@@ -204,6 +206,40 @@ class TestGenerationPipelineFixes(unittest.TestCase):
             run_unit_tests=True,
         )
         self.assertTrue(report["valid"], msg=f"Showcase validation errors: {report['errors']}")
+
+    def test_resolve_task_target_maps_all_real_tasks_yaml_without_collisions(self):
+        tasks_yaml_path = os.path.join(ROOT_DIR, "src", "engineering_team", "config", "tasks.yaml")
+        with open(tasks_yaml_path, "r", encoding="utf-8") as f:
+            tasks_cfg = yaml.safe_load(f)
+
+        # Adversarial requirements mentioning every other file & keyword
+        inputs = {
+            "requirements": "Build budget.py with Gradio UI app.py, unit tests, README.md, requirements.txt, and clean design.",
+            "module_name": "budget.py",
+            "class_name": "BudgetTracker",
+        }
+        expected = [
+            ("design_task", "budget.py_design.md"),
+            ("code_task", "budget.py"),
+            ("frontend_task", "app.py"),
+            ("test_task", "test_budget.py"),
+            ("documentation_task", "README.md"),
+            ("requirements_task", "requirements.txt"),
+        ]
+
+        for idx, (t_name, expected_filename) in enumerate(expected, start=1):
+            desc = tasks_cfg[t_name]["description"].format(**inputs)
+            # 1) With explicit task_name (as set in crew.py)
+            resolved_type, resolved_path = resolve_task_target(
+                desc, idx, "output/sess", "budget.py", task_name=t_name
+            )
+            self.assertEqual(resolved_type, t_name)
+            self.assertEqual(os.path.basename(resolved_path), expected_filename)
+
+            # 2) Fallback without task_name (even with wrong index!) must still never collide on 'design'
+            fb_type, fb_path = resolve_task_target(desc, 99, "output/sess", "budget.py")
+            self.assertEqual(fb_type, t_name)
+            self.assertEqual(os.path.basename(fb_path), expected_filename)
 
 
 if __name__ == "__main__":
