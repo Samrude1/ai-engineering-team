@@ -32,7 +32,7 @@ class Account:
 
     def deposit(self, amount: float) -> bool:
         """Deposit funds into account balance."""
-        if not isinstance(amount, (int, float)) or amount <= 0:
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0:
             return False
 
         self.balance += float(amount)
@@ -42,7 +42,7 @@ class Account:
 
     def withdraw(self, amount: float) -> bool:
         """Withdraw funds from available balance."""
-        if not isinstance(amount, (int, float)) or amount <= 0 or amount > self.balance:
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0 or amount > self.balance:
             return False
 
         self.balance -= float(amount)
@@ -51,7 +51,7 @@ class Account:
 
     def buy_shares(self, symbol: str, quantity: int, price: float = None) -> bool:
         """Buy shares of a given symbol."""
-        if not symbol or not isinstance(quantity, int) or quantity <= 0:
+        if not symbol or isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
             return False
 
         sym = symbol.upper()
@@ -74,7 +74,7 @@ class Account:
 
     def sell_shares(self, symbol: str, quantity: int, price: float = None) -> bool:
         """Sell shares of a given symbol."""
-        if not symbol or not isinstance(quantity, int) or quantity <= 0:
+        if not symbol or isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
             return False
 
         sym = symbol.upper()

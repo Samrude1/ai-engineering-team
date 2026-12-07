@@ -1,59 +1,69 @@
 design_task:
   description: >
-    Analyze the requirements and create a technical blueprint in Markdown.
+    Analyze the requirements and create a technical blueprint in raw Markdown.
     Define the class and method signatures needed for: {requirements}
     Main Module: {module_name}, Primary Class: {class_name}
+    - Document ONLY the exact generated project files: `{module_name}`, `app.py`, `test_{module_name}`, `requirements.txt`, `README.md`, and `{module_name}_design.md` (do NOT include `styles.css` or `LICENSE`; custom CSS is inline in `app.py`).
+    - Specify `self.next_id` persistent ID counters, explicit `bool` rejection for numeric inputs, clean separation of error/invalid operation statistics from valid operation counts, and `gr.State` per-session UI state in Gradio 5 (`gradio>=5.22.0,<6.0.0`).
+    - Output raw Markdown directly—do NOT wrap the entire document in ```markdown fences.
   expected_output: >
-    A clear Markdown blueprint.
+    A raw Markdown architectural blueprint without outer code fences.
   agent: engineering_lead
 
 code_task:
   description: >
-    Implement the logic in {module_name}.
-    - Include all necessary imports at the top.
-    - Focus on the {class_name} functionality.
-    - LOGIC: Use a self.next_id counter for unique IDs; do NOT use list length.
-    - Strictly logic only (no Gradio/UI).
-    - Provide complete, functional Python code directly.
+    Implement the backend domain logic in {module_name}.
+    - Include all necessary standard/domain imports at the top.
+    - Focus on `{class_name}` functionality as designed.
+    - LOGIC: Use a `self.next_id` counter for unique IDs; do NOT use list length.
+    - TYPE SAFETY: Reject `bool` values (`isinstance(val, bool)`) before checking `isinstance(val, (int, float))` on numeric arguments.
+    - ERROR ACCOUNTING: Never default failed or invalid operations/categories to a valid operation enum/category in error handlers or statistics counters.
+    - Strictly pure backend logic only (no Gradio/UI imports).
+    - Output complete, raw Python source code directly (no ```python fences).
   expected_output: >
-    A functional Python file ({module_name}).
+    Complete, syntactically valid Python source code for {module_name}.
   agent: backend_engineer
   context:
     - design_task
 
 frontend_task:
   description: >
-    Create a Gradio UI in app.py.
-    - Import {class_name} from {module_name}.
-    - Use modern Gradio Blocks syntax (Gradio 5+).
-    - API: Use 'interactive=False' instead of 'readonly=True'.
-    - VISUALS: Implement a "Premium" look with custom CSS (gradients, shadows, professional fonts).
-    - UX: Use engaging, high-level terminology for labels and buttons.
-    - Provide the complete runnable code directly.
+    Create a Gradio 5 UI in app.py.
+    - Import `{class_name}` from `{module_name}` (using module name without `.py`).
+    - Target Gradio 5.x (`gr.Blocks(title=..., theme=..., css=...)` with inline custom CSS—never reference external `styles.css`).
+    - API: Use `interactive=False` instead of deprecated `readonly=True`.
+    - SESSION STATE: Use `gr.State(lambda: {class_name}(...))` inside `gr.Blocks` so each browser session has isolated state; do NOT mutate a single global `{class_name}` instance across users.
+    - NETWORKING: Launch with `import os` and `server_name=os.getenv("GRADIO_SERVER_NAME", "127.0.0.1")` (never hardcode `server_name="0.0.0.0"`).
+    - VISUALS & UX: Implement a clean, modern layout with engaging labels and clear feedback.
+    - Output complete, runnable raw Python source code directly (no ```python fences).
   expected_output: >
-    A runnable app.py file.
+    Complete, runnable Python source code for app.py ending with `.launch(...)`.
   agent: frontend_engineer
   context:
     - code_task
 
 test_task:
   description: >
-    Write unit tests for {module_name}.
-    - Test the primary methods of {class_name}.
-    - Ensure basic edge cases are covered.
-    - Provide complete runnable test code directly.
+    Write a complete, concise `unittest` test suite (`test_{module_name}`) for {module_name}.
+    - Test primary methods and workflows of `{class_name}`.
+    - Test edge cases including `bool` (`True`/`False`) rejection on numeric inputs and verifying that invalid/failed operations do not pollute valid category/operation statistics.
+    - Keep tests focused and avoid repetitive bloat so the file finishes completely without truncation, ending with `if __name__ == "__main__": unittest.main()`.
+    - Output complete, runnable raw Python code directly (no ```python fences).
   expected_output: >
-    A runnable test file.
+    Complete, syntactically valid unittest Python file ending with `unittest.main()`.
   agent: test_engineer
   context:
     - code_task
 
 documentation_task:
   description: >
-    Generate a professional README.md for the project.
-    Ensure it is Windows-friendly (use 'python', not 'python3').
+    Generate a professional README.md for the generated project.
+    - Use Windows-friendly commands (`python`, `python -m venv venv`, `venv\Scripts\activate`, `pip install -r requirements.txt`, `python -m unittest test_{module_name}`, `python app.py`).
+    - Document ONLY files that actually exist in the generated archive (`{module_name}`, `app.py`, `test_{module_name}`, `requirements.txt`, `README.md`, `{module_name}_design.md`).
+    - Do NOT include `<repository-url>` / `git clone` placeholders or mention non-existent `LICENSE` or `styles.css` files.
+    - Output raw Markdown directly—do NOT wrap the whole README in outer ```markdown fences.
   expected_output: >
-    A professional README.md file.
+    Raw Markdown content for README.md without outer code fences or placeholders.
   agent: documentation_engineer
   context:
     - code_task
@@ -61,10 +71,12 @@ documentation_task:
 
 requirements_task:
   description: >
-    Create a requirements.txt file with only external dependencies.
-    - Output only external package requirements, one per line.
+    Create a clean `requirements.txt` file containing only external PyPI dependencies.
+    - Pin Gradio to `gradio>=5.22.0,<6.0.0`.
+    - Include only third-party PyPI packages actually imported by `{module_name}` or `app.py` (never include Python standard library modules or local module names).
+    - Output plain text package specifiers, one per line, with NO markdown ``` fences or commentary.
   expected_output: >
-    A clean requirements.txt file.
+    Plain-text requirements.txt lines with `gradio>=5.22.0,<6.0.0` and no markdown fences.
   agent: documentation_engineer
   context:
     - code_task

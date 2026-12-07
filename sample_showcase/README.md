@@ -12,7 +12,7 @@ An automated, full-stack Python application generated end-to-end by the **AI Eng
 ## Quickstart
 1. Install dependencies:
    ```bash
-   pip install gradio
+   pip install -r requirements.txt
    ```
 2. Run unit tests:
    ```bash

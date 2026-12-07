@@ -25,7 +25,7 @@ The AI Engineering Team is a production-grade multi-agent orchestration system b
 > "A full-stack engineering team that delivers tested, documented, and demo-ready Python applications in under 10 minutes."
 
 - **Narrative**: Zero-to-one software development automation.
-- **Tech Stack**: CrewAI, Python 3.10+, Anthropic Claude 4.5 & OpenAI GPT-4o, Gradio 5+.
+- **Tech Stack**: CrewAI (with AST & Dependency Task Guardrails), Python 3.10+, Anthropic Claude 4.5 & OpenAI GPT-4o, Gradio 5.x (`gradio>=5.22.0,<6.0.0`).
 - **Output**: Complete Python backend module, interactive Gradio UI prototype, and unit test suite.
 
 ---
@@ -37,20 +37,23 @@ engineering_team/
 ├── app.py                      # Main Gradio 5 web interface & streaming logs
 ├── sample_showcase/            # Pre-generated zero-wait sample project showcase
 │   ├── accounts_design.md      # Sample architectural blueprint
-│   ├── accounts.py             # Sample backend logic & ledger
-│   ├── app.py                  # Sample Gradio UI demo
+│   ├── accounts.py             # Sample backend logic & ledger (strict bool/numeric validation)
+│   ├── app.py                  # Sample Gradio 5 UI demo (per-session gr.State isolation)
 │   ├── test_accounts.py        # Sample unit tests
+│   ├── requirements.txt        # Pinned Gradio 5 dependency manifest
 │   └── README.md               # Sample documentation
 ├── src/
 │   └── engineering_team/
 │       ├── __init__.py
-│       ├── crew.py             # CrewAI multi-agent definition & orchestration
+│       ├── crew.py             # CrewAI multi-agent definition, max_tokens scaling, & task guardrails
 │       ├── main.py             # CLI entrypoint for local execution
-│       ├── utils.py            # SuperSanitizer, session cleaner, & ZIP packager
+│       ├── utils.py            # SuperSanitizer (Python/MD/reqs), AST validator, & ZIP packager
 │       ├── config/
 │       │   ├── agents.yaml     # Agent roles, goals, and backstories
 │       │   └── tasks.yaml      # Sequential task definitions & contracts
 │       └── tools/              # Extensible custom tools for crew agents
+├── tests/
+│   └── test_utils_pipeline.py  # Regression tests for fence stripping, AST guardrails, & validation
 ├── .agents/                    # Architecture, context, workflows, & agent rules
 ├── output/                     # Ephemeral workspace directories for runs
 ├── pyproject.toml              # UV / Hatchling project metadata & dependencies
@@ -64,9 +67,9 @@ engineering_team/
 
 | Layer | Technology | Description |
 | :--- | :--- | :--- |
-| **Agent Orchestration** | [CrewAI](https://crewai.com) | Sequential multi-agent pipeline management with typed Pydantic outputs |
-| **AI Models (Dream Team)** | Anthropic Claude 4.5 & OpenAI GPT-4o | Specialized LLMs for software architecture, coding, UI, and QA |
-| **Web Interface** | [Gradio 5+](https://gradio.app) | Enterprise UI with streaming agent logs, CodeMirror editors, and custom CSS |
+| **Agent Orchestration** | [CrewAI](https://crewai.com) | Sequential multi-agent pipeline with AST syntax, Markdown, and PEP 508 task guardrails |
+| **AI Models (Dream Team)** | Anthropic Claude 4.5 & OpenAI GPT-4o | Specialized LLMs for software architecture, coding, UI, and QA (up to 8,192 output tokens) |
+| **Web Interface** | [Gradio 5.x](https://gradio.app) (`>=5.22.0,<6.0.0`) | Enterprise UI with streaming agent logs, CodeMirror editors, and per-session `gr.State` |
 | **Package Management** | [UV](https://docs.astral.sh/uv/) / Hatchling | High-speed dependency resolution and packaging |
 | **Testing Framework** | Python `unittest` | Automated unit test generation with mocking and edge-case verification |
 
@@ -91,13 +94,14 @@ The team consists of specialized AI agents collaborating in a sequential orchest
 ```mermaid
 graph TD
     User([User Requirements]) --> Lead[Engineering Lead]
-    Lead -->|Design Doc| Backend[Backend Engineer]
-    Backend -->|Python Code| Frontend[Frontend Engineer]
-    Backend -->|Python Code| QA[Test Engineer]
-    Backend -->|Python Code| Doc[Technical Writer]
-    Frontend -->|app.py| Output[Generated Project ZIP]
-    QA -->|tests.py| Output
-    Doc -->|README.md| Output
+    Lead -->|Design Blueprint| Backend[Backend Engineer]
+    Backend -->|AST-Verified Python| Frontend[Frontend Engineer]
+    Backend -->|AST-Verified Python| QA[Test Engineer]
+    Backend -->|AST-Verified Python| Doc[Technical Writer]
+    Frontend -->|Gradio 5 app.py| Verifier[SuperSanitizer & AST/PEP 508 Validator]
+    QA -->|test_module.py| Verifier
+    Doc -->|README.md & requirements.txt| Verifier
+    Verifier --> Output[Generated Project ZIP]
 ```
 
 ---
@@ -135,6 +139,10 @@ This project follows **DevSecOps best practices** to ensure a hardened environme
    LEAD_MODEL=openrouter/anthropic/claude-opus-4.5
    ENGINEER_MODEL=openrouter/anthropic/claude-sonnet-4.5
    WRITER_MODEL=openrouter/openai/gpt-4o
+
+   # Optional: Generation Guardrails & Local Verification
+   MAX_LLM_TOKENS=8192
+   RUN_GENERATED_TESTS=false
 
    # Optional: Web UI Authentication & Networking
    GRADIO_AUTH_USER=admin

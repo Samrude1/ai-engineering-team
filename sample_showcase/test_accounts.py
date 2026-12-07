@@ -13,7 +13,16 @@ class TestAccount(unittest.TestCase):
     def test_invalid_deposit(self):
         self.assertFalse(self.account.deposit(-100.0))
         self.assertFalse(self.account.deposit(0))
+        self.assertFalse(self.account.deposit(True))
+        self.assertFalse(self.account.deposit(False))
         self.assertEqual(self.account.balance, 0.0)
+
+    def test_boolean_rejected_in_all_numeric_operations(self):
+        self.account.deposit(1000.0)
+        self.assertFalse(self.account.withdraw(True))
+        self.assertFalse(self.account.buy_shares("AAPL", True))
+        self.account.buy_shares("AAPL", 2)
+        self.assertFalse(self.account.sell_shares("AAPL", True))
 
     def test_withdrawal(self):
         self.account.deposit(1000.0)
